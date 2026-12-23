@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'damage_calc.dart';
+
 void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
@@ -41,8 +43,13 @@ class _RowInput {
   final TextEditingController weakCtrl;  // ④弱点(%)
   // 会心種別: 0=なし, 1=会心×1.60, 2=超会心×2.50
   int critType = 0;
-  // バイキルト段階: 0=なし, 1=1段階(+20%), 2=2段階(+40%)
+  // バイキルト段階: 0=なし, 1=1段階(+20%), 2=2段階(+40%), 3=3段階(+60%)
   int baikiltStage = 0;
+  // バフ武器チェック状態
+  bool buffKeki    = false; // ケキちゃん: 攻撃力UP+2段階
+  bool buffHoihoi  = false; // ホイホイカプセル: 攻撃力UP+1段階
+  bool buffYousei  = false; // 妖精の円月輪: 斬・体技ダメUP+40%
+  bool buffRamia   = false; // ラーミアのムチ: スキルダメUP+40% / 攻撃力UP上限3段階
   // プリセット選択インデックス（null=未選択/手動変更済み）
   int? presetIdx;
   // ①②③⑤⑥ の複数入力エントリ（index 0〜4 がそれぞれ対応）
@@ -72,9 +79,13 @@ class _RowInput {
       defCtrl.clear();
       skillCtrl.clear();
       weakCtrl.clear();
-      critType = 0;
+      critType    = 0;
       baikiltStage = 0;
-      presetIdx = null;
+      buffKeki    = false;
+      buffHoihoi  = false;
+      buffYousei  = false;
+      buffRamia   = false;
+      presetIdx   = null;
       for (int i = 0; i < bonusGroups.length; i++) {
         for (final e in bonusGroups[i]) { e.dispose(); }
         bonusGroups[i] = [_BonusEntry()];
@@ -89,9 +100,13 @@ class _RowInput {
       defCtrl.text   = src.defCtrl.text;
       skillCtrl.text = src.skillCtrl.text;
       weakCtrl.text  = src.weakCtrl.text;
-      critType       = src.critType;
-      baikiltStage   = src.baikiltStage;
-      presetIdx      = src.presetIdx;
+      critType     = src.critType;
+      baikiltStage = src.baikiltStage;
+      buffKeki     = src.buffKeki;
+      buffHoihoi   = src.buffHoihoi;
+      buffYousei   = src.buffYousei;
+      buffRamia    = src.buffRamia;
+      presetIdx    = src.presetIdx;
       for (int i = 0; i < bonusGroups.length; i++) {
         for (final e in bonusGroups[i]) { e.dispose(); }
         bonusGroups[i] = src.bonusGroups[i].map((e) {
@@ -103,36 +118,6 @@ class _RowInput {
     });
   }
 }
-
-// ──────────────────────────────────────────────
-// ダメージ計算ロジック
-// ──────────────────────────────────────────────
-
-/// 基礎ダメージ = floor(攻撃力/2) - floor(守備力/4)、最小1
-int calcBase(int atk, int def) {
-  final v = (atk ~/ 2) - (def ~/ 4);
-  return v < 1 ? 1 : v;
-}
-
-/// 最終ダメージ
-/// - skillPct: スキル倍率%（230入力 → ×2.30）
-/// - bonusPcts: ①②③⑤⑥ 各カテゴリの合計ボーナス%（(100+合計)/100 を乗算）
-/// - weakPct:  ④弱点%（150入力 → ×1.50、空欄=100）
-int calcFinal(int base, double skillPct, List<double> bonusPcts, double weakPct) {
-  double d = base.toDouble();
-  d *= skillPct / 100.0;
-  for (final b in bonusPcts) {
-    d *= (100.0 + b) / 100.0;
-  }
-  d *= weakPct / 100.0;
-  return d.floor();
-}
-
-/// 会心ダメージ = floor(最終 × 1.60)
-int calcCrit(int finalDmg)  => (finalDmg * 1.60).floor();
-
-/// 超会心ダメージ = floor(最終 × 2.50)
-int calcSuper(int finalDmg) => (finalDmg * 2.50).floor();
 
 // ──────────────────────────────────────────────
 // メイン画面
@@ -180,24 +165,29 @@ class _DamageCalcState extends State<DamageCalcPage> {
     if (atk == null || def == null || skillPct == null) return null;
     if (atk <= 0 || skillPct <= 0) return null;
 
-    // バイキルト倍率をこうげき力に乗算してから基礎ダメージを計算
-    final baikiltMult = row.baikiltStage == 1 ? 1.20
-                      : row.baikiltStage == 2 ? 1.40
-                      : 1.00;
-    final buffedAtk = (atk * baikiltMult).floor();
+    // バイキルト段階：手動 + バフ武器の合算、上限3段階
+    final weaponStages = (row.buffKeki ? 2 : 0) + (row.buffHoihoi ? 1 : 0);
+    final buffedAtk = calcBuffedAtk(atk, row.baikiltStage + weaponStages);
     final base = calcBase(buffedAtk, def < 0 ? 0 : def);
 
-    final bonusPcts = List.generate(3, (i) => row.bonusGroups[i]
-        .map((e) => e.value ?? 0.0)
-        .fold(0.0, (a, b) => a + b));
+    // ①斬撃&体技：入力値 + max(円月輪+40%, ラーミア+40%)
+    // スキルダメUPと斬撃&体技UPは同枠のため、両方チェック時も大きい方の+40%のみ
+    final group0Extra = (row.buffYousei || row.buffRamia) ? 40.0 : 0.0;
+    final bonusPcts = List.generate(3, (i) {
+      final sum = row.bonusGroups[i]
+          .map((e) => e.value ?? 0.0)
+          .fold(0.0, (a, b) => a + b);
+      return i == 0 ? sum + group0Extra : sum;
+    });
     final weakPct = double.tryParse(row.weakCtrl.text) ?? 100.0;
 
     final finalDmg = calcFinal(base, skillPct, bonusPcts, weakPct);
+    // ケキちゃんチェック時：会心ダメージに×1.4を乗算（通常ダメージには非適用）
     return (
       base:   base,
       final_: finalDmg,
-      crit:   calcCrit(finalDmg),
-      super_: calcSuper(finalDmg),
+      crit:   calcCrit(finalDmg, keki: row.buffKeki),
+      super_: calcSuper(finalDmg, keki: row.buffKeki),
     );
   }
 
@@ -307,8 +297,8 @@ class _DamageCalcState extends State<DamageCalcPage> {
     }
 
     // 乱数幅（最小94%〜最大106%）
-    final minDmg = (res.final_ * 0.94).floor();
-    final maxDmg = (res.final_ * 1.06).floor();
+    final minDmg = calcMin(res.final_);
+    final maxDmg = calcMax(res.final_);
 
     // 各結果行（選択中の会心種別をハイライト）
     Widget line(String label, int value, int critType) {
@@ -386,6 +376,66 @@ class _DamageCalcState extends State<DamageCalcPage> {
     return buf.toString();
   }
 
+  // ──────────── バフ武器チェックボックスUI ────────────
+  Widget _buildBuffWeapons(int rowIdx) {
+    final row = rows[rowIdx];
+
+    // チェック1件分のウィジェット
+    Widget item(String label, String effect, bool value, void Function(bool) onToggle) {
+      return InkWell(
+        onTap: () => onToggle(!value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: value,
+                  onChanged: (v) => onToggle(v ?? false),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: const TextStyle(fontSize: 13)),
+                    Text(effect,
+                        style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('バフ武器', style: TextStyle(fontSize: 12)),
+          const SizedBox(height: 4),
+          item('ケキちゃん', '攻撃力UP 2段階 +40%', row.buffKeki,
+              (v) => setState(() => row.buffKeki = v)),
+          item('ホイホイカプセル', '攻撃力UP 1段階 +20%', row.buffHoihoi,
+              (v) => setState(() => row.buffHoihoi = v)),
+          item('妖精の円月輪', '斬・体技ダメUP 2段階 +40%', row.buffYousei,
+              (v) => setState(() => row.buffYousei = v)),
+          item('ラーミアのムチ', 'スキルダメUP +40% ／ 限界突破：攻撃力UP上限3段階に拡張',
+              row.buffRamia, (v) => setState(() => row.buffRamia = v)),
+        ],
+      ),
+    );
+  }
+
   // ──────────── コピーボタン ────────────
   Widget _buildCopyButtons(int rowIdx) {
     final btns = <Widget>[];
@@ -417,6 +467,20 @@ class _DamageCalcState extends State<DamageCalcPage> {
     }
     return Wrap(spacing: 4, runSpacing: 4, children: btns);
   }
+
+  // ──────────── 選択ボタンの2段ラベル ────────────
+  // 日本語フォントの読み込み前に幅が決まると文字が切れるため、
+  // 全角3文字（11px × 3）が入る幅を最初から確保する
+  Widget _chipLabel(String label, String sub) => ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 36),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 11)),
+            Text(sub, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          ],
+        ),
+      );
 
   // ──────────── 1行カード ────────────
   Widget _buildRowCard(int rowIdx) {
@@ -451,16 +515,7 @@ class _DamageCalcState extends State<DamageCalcPage> {
               children: List.generate(_presets.length, (i) => Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: ChoiceChip(
-                  label: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_presets[i].label,
-                          style: const TextStyle(fontSize: 11)),
-                      Text(_presets[i].sub,
-                          style: const TextStyle(
-                              fontSize: 10, color: Colors.grey)),
-                    ],
-                  ),
+                  label: _chipLabel(_presets[i].label, _presets[i].sub),
                   selected: row.presetIdx == i,
                   onSelected: (_) => setState(() {
                     row.defCtrl.text = _presets[i].def.toString();
@@ -487,23 +542,27 @@ class _DamageCalcState extends State<DamageCalcPage> {
             _numField(row.skillCtrl, '例: 230', suffix: '%'),
             const SizedBox(height: 8),
 
-            // バイキルト選択（スキル倍率の下）
+            // バイキルト選択（4段階、Wrapで折り返し対応）
             const Text('バイキルト', style: TextStyle(fontSize: 12)),
             const SizedBox(height: 4),
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('なし')),
-                ButtonSegment(
-                    value: 1,
-                    label: Text('1段階\n+20%', textAlign: TextAlign.center)),
-                ButtonSegment(
-                    value: 2,
-                    label: Text('2段階\n+40%', textAlign: TextAlign.center)),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final e in [
+                  (val: 0, label: 'なし',  sub: '±0%'),
+                  (val: 1, label: '1段階', sub: '+20%'),
+                  (val: 2, label: '2段階', sub: '+40%'),
+                  (val: 3, label: '3段階', sub: '+60%'),
+                ])
+                  ChoiceChip(
+                    label: _chipLabel(e.label, e.sub),
+                    selected: row.baikiltStage == e.val,
+                    onSelected: (_) =>
+                        setState(() => row.baikiltStage = e.val),
+                    visualDensity: VisualDensity.compact,
+                  ),
               ],
-              selected: {row.baikiltStage},
-              onSelectionChanged: (v) =>
-                  setState(() => row.baikiltStage = v.first),
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
             ),
             const SizedBox(height: 8),
 
@@ -523,6 +582,9 @@ class _DamageCalcState extends State<DamageCalcPage> {
                   visualDensity: VisualDensity.compact),
             ),
             const SizedBox(height: 12),
+
+            // バフ武器（攻撃力UP武器 / ダメージUP武器）
+            _buildBuffWeapons(rowIdx),
 
             // ①②③ 補正カテゴリ
             ...List.generate(3, (i) => _buildBonusGroup(rowIdx, i)),
