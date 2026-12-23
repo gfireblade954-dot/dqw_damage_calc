@@ -1,17 +1,24 @@
-# dqw_damage_calc
+# DQW ダメージ計算
 
-A new Flutter project.
+ドラクエウォークの物理ダメージを計算し、3パターンを並べて比べるツールです。
 
-## Getting Started
+公開ページ: https://gfireblade954-dot.github.io/dqw_damage_calc/
 
-This project is a starting point for a Flutter application.
+## 機能
 
-A few resources to get you started if this is your first Flutter project:
+- 攻撃力、守備力、スキル倍率などから、最終ダメージと乱数の幅、会心、超会心のダメージを計算します。
+- バイキルトの段階、バフ武器、各種のダメージアップ、弱点と耐性を計算に入れられます。
+- 入力した内容を隣の行にコピーして、条件を変えながら比べられます。
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## 開発
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Flutter を Puro 経由で使います。
+
+```bash
+~/.puro/bin/puro flutter analyze        # 静的解析
+~/.puro/bin/puro flutter test           # テスト
+~/.puro/bin/puro flutter run -d chrome  # ローカルで起動
+./deploy.sh                             # ビルドして GitHub Pages に公開（push まで実行）
+```
+
+仕様は [SPEC.md](SPEC.md) にあります。
