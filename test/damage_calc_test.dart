@@ -143,6 +143,25 @@ void main() {
       contains(real({Stage.slashDmg: 2, Stage.skillDmg: 2}).crit, 3591);
     });
 
+    test('実際のダメージ（天超えし竜牙、敵3体）が、根絶やしとマインドの足し算で幅に入る', () {
+      DamageRange real(Set<Flag> flags, int mind) => calc(
+            atk: 1399,
+            def: 1220,
+            nums: {Num.skill: 110000},
+            bonuses: {
+              Bonus.slash: [300, 3300],
+              Bonus.species: [1400]
+            },
+            flags: flags,
+            stages: {Stage.uprootMind: mind},
+          ).normal;
+      final both = real({Flag.uproot}, 3);
+      expect(10355, inInclusiveRange(both.min, both.max));
+      // どちらか片方だけでは届かない
+      expect(real({Flag.uproot}, 0).max, lessThan(10355));
+      expect(real({}, 3).max, lessThan(10355));
+    });
+
     test('怒りと激怒は、大きいほうだけ', () {
       expect(calc(flags: {Flag.anger, Flag.fury}).normal.mid, 850);
     });
