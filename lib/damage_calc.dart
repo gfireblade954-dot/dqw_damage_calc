@@ -137,6 +137,8 @@ DamageResult calcDamage(DamageInput i) {
       flBp(Flag.attrBurst) +
       flBp(Flag.forceBlast);
   final species = bonus(Bonus.species) + num(Num.bond);
+  final speciesUp =
+      flBp(Flag.uproot) + stBp(Stage.uprootMind) + num(Num.speciesUp);
 
   // 敵の耐性は、100% からの差にテンションの倍率を掛ける（弱点と耐性で向きが逆）
   int resist(int bp) {
@@ -157,8 +159,9 @@ DamageResult calcDamage(DamageInput i) {
     ..mul(num(Num.skill, full))
     ..mul(full + slash)
     ..mul(full + attr)
-    // 根絶やし系は、系統の補正の合計に掛ける: 100% + (100% + 根絶やし) × 系統
-    ..mul(full * full + (full + num(Num.uproot)) * species, full * full)
+    // 根絶やし系と武器の効果は、足し合わせて系統の補正に掛ける:
+    // 100% + (100% + 根絶やし + マインド + 武器) × 系統
+    ..mul(full * full + (full + speciesUp) * species, full * full)
     ..mul(full +
         stBp(Stage.slashWeaken) +
         stBp(Stage.weakness) +

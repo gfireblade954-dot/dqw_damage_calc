@@ -147,11 +147,22 @@ void main() {
       expect(calc(flags: {Flag.anger, Flag.fury}).normal.mid, 850);
     });
 
-    test('根絶やし系は、系統の補正に掛ける', () {
-      final r = calc(nums: {Num.uproot: 30000}, bonuses: {
+    test('根絶やし、マインド、武器の効果は、足し合わせて系統の補正に掛ける', () {
+      const species = {
         Bonus.species: [2000]
-      });
-      expect(r.normal.mid, 900); // 1 + 4 × 0.2
+      };
+      int mid({Set<Flag> f = const {}, int mind = 0, int weapon = 0}) => calc(
+            flags: f,
+            stages: {Stage.uprootMind: mind},
+            nums: {Num.speciesUp: weapon},
+            bonuses: species,
+          ).normal.mid;
+      expect(mid(f: {Flag.uproot}), 900); // 1 + 4 × 0.2
+      expect(mid(mind: 1), 660); // 1 + 1.6 × 0.2
+      expect(mid(mind: 3), 780); // 1 + 2.8 × 0.2
+      expect(mid(f: {Flag.uproot}, mind: 3, weapon: 4000), 1120); // 1 + 6.2 × 0.2
+      // 系統の補正がない敵には効かない
+      expect(calc(flags: {Flag.uproot}, stages: {Stage.uprootMind: 3}).normal.mid, 500);
     });
 
     test('斬撃・体技耐性は、低下が1段階35%、上昇が1段階20%', () {

@@ -220,6 +220,12 @@ class _DamageCalcState extends State<DamageCalcPage> {
 
   static final _tensionItems = {for (final t in Tension.values) t: t.label};
 
+  // 根絶やしマインドの選択肢: なし、+60%、+120%、+180%
+  static final _mindItems = {
+    for (var n = 0; n <= Stage.uprootMind.max; n++)
+      n: n == 0 ? 'なし' : '+${Stage.uprootMind.pct(n)}%',
+  };
+
   // ──────────── 計算結果表示 ────────────
   Widget _buildResult(int rowIdx) {
     final row = rows[rowIdx];
@@ -394,12 +400,17 @@ class _DamageCalcState extends State<DamageCalcPage> {
             if (sec == Section.resist)
               _buildSelect(Key('$rowIdx-enemyTension'), '敵のテンション',
                   row.enemyTension, _tensionItems, (v) => row.enemyTension = v),
+            if (sec == Section.species)
+              _buildSelect(Key('$rowIdx-uprootMind'), Stage.uprootMind.label,
+                  row.stages[Stage.uprootMind]!, _mindItems,
+                  (v) => row.stages[Stage.uprootMind] = v),
             if (sec == Section.finish)
               _buildSelect(Key('$rowIdx-charge'), 'きあいため系（最初の1撃）',
                   row.charge, {for (final c in Charge.values) c: c.label},
                   (v) => row.charge = v),
             for (final s in Stage.values)
-              if (s.section == sec) _buildStage(rowIdx, s),
+              if (s.section == sec && s != Stage.uprootMind)
+                _buildStage(rowIdx, s),
             Wrap(spacing: 4, runSpacing: 4, children: [
               for (final f in Flag.values)
                 if (f.section == sec) _buildFlag(rowIdx, f),

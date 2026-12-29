@@ -68,6 +68,20 @@ void main() {
     expect(find.text('2,200'), findsOneWidget); // 会心 1.6+0.6
   });
 
+  testWidgets('根絶やしのボタンとマインドの選択が、系統の補正に掛かる', (tester) async {
+    await open(tester);
+    await fillFirstRow(tester);
+    await enter(tester, '0-species-0', '20');
+    await tap(tester, '0-details');
+    await tap(tester, '0-uproot');
+    expect(find.text('1,800'), findsOneWidget); // 1000 × (1 + 4 × 0.2)
+    await tap(tester, '0-uprootMind');
+    await tester.tap(find.text('+180%').last);
+    await tester.pumpAndSettle();
+    expect(find.text('2,160'), findsOneWidget); // 1000 × (1 + 5.8 × 0.2)
+    expect(find.text('詳細（2件設定中）'), findsOneWidget);
+  });
+
   testWidgets('ゾーンの職業を選ぶと、効果の説明とダメージに反映する', (tester) async {
     await open(tester);
     await fillFirstRow(tester);

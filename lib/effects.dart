@@ -27,7 +27,7 @@ enum Num {
   magic('攻撃魔力（攻魔複合・剣魔合一）', section: Section.status, isPercent: false),
   slashOther('①その他（テンション対象外）', section: Section.slash),
   bond('なかまモンスターの絆', section: Section.species),
-  uproot('根絶やし系・武器の系統強化', section: Section.species),
+  speciesUp('武器の系統強化（光の大剣など）', hint: '例: 40', section: Section.species),
   slashResist('斬撃・体技耐性', hint: '空欄=等倍(100)', section: Section.resist),
   slashHard('斬撃・体技耐性強化で減る割合', section: Section.resist),
   attrHard('属性耐性強化で減る割合', section: Section.resist),
@@ -73,6 +73,9 @@ enum Stage {
   enemyLevelDown('敵のレベルダウン', max: 10, section: Section.status),
   knight('騎士道精神', max: 4, table: [0, 40, 50, 60, 70], section: Section.slash),
   forceCharge('フォースチャージ', max: 6, step: 30, section: Section.attr),
+
+  /// 強化の段階で効果が変わる。画面では一覧から選ぶ
+  uprootMind('根絶やしマインド', max: 3, step: 60, section: Section.species),
   slashWeaken('斬撃・体技耐性の低下', min: -3, max: 3, section: Section.resist),
   attrWeaken('属性耐性の低下', min: -3, max: 3, step: 20, section: Section.resist),
   allAttrWeaken('全属性耐性の低下', min: -3, max: 3, step: 20, section: Section.resist),
@@ -130,6 +133,7 @@ enum Flag {
   forceBurst('フォースバースト +50%', pct: 50, section: Section.attr),
   attrBurst('属性バースト +50%', pct: 50, section: Section.attr),
   forceBlast('フォースブラスト +125%', pct: 125, section: Section.attr),
+  uproot('根絶やし +300%', pct: 300, section: Section.species),
   karmaMax('因果の極み +30%', pct: 30, section: Section.other),
   romance('大海の浪漫', section: Section.other),
   guard('敵が防御（半減）', section: Section.finish);
