@@ -121,6 +121,9 @@ enum Flag {
   demonMan('魔人（痛恨+100%）', pct: 100),
   force('属性フォース中（②を半分にする）'),
 
+  /// 変異フォースなど。敵の属性耐性に掛けずに足す（実際のダメージで確認）
+  forcedWeak('強制耐性ダウン（④に+50%）', pct: 50),
+
   magicCombo('攻魔複合スキル', section: Section.status),
   swordMagic('剣魔合一', section: Section.status),
   sleep('敵が熟睡（守備力-50%）', section: Section.status),

@@ -154,7 +154,7 @@ DamageResult calcDamage(DamageInput i) {
       (awed > 0 ? num(Num.awedUp) : 0);
 
   final rp = _Rate()
-    ..mul(resist(num(Num.weak, full)))
+    ..mul(resist(num(Num.weak, full) + flBp(Flag.forcedWeak)))
     ..mul(resist(num(Num.slashResist, full)))
     ..mul(num(Num.skill, full))
     ..mul(full + slash)

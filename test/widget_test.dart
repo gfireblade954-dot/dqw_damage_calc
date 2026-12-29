@@ -82,6 +82,15 @@ void main() {
     expect(find.text('詳細（2件設定中）'), findsOneWidget);
   });
 
+  testWidgets('強制耐性ダウンを選ぶと、④に50%を足す', (tester) async {
+    await open(tester);
+    await fillFirstRow(tester);
+    await enter(tester, '0-weak', '75');
+    expect(find.text('750'), findsOneWidget);
+    await tap(tester, '0-forcedWeak');
+    expect(find.text('1,250'), findsOneWidget); // 1000 × 1.25
+  });
+
   testWidgets('ゾーンの職業を選ぶと、効果の説明とダメージに反映する', (tester) async {
     await open(tester);
     await fillFirstRow(tester);

@@ -597,6 +597,12 @@ class _DamageCalcState extends State<DamageCalcPage> {
             // ④ 弱点&耐性
             _numField(rowIdx, Num.weak),
             const Text('弱点=150  /  等倍=100  /  耐性=50', style: _noteStyle),
+            const SizedBox(height: 4),
+            Align(
+                alignment: Alignment.centerLeft,
+                child: _buildFlag(rowIdx, Flag.forcedWeak)),
+            const Text('変異フォース、メラガイアーなど。攻撃と同じ属性のときに選ぶ',
+                style: _noteStyle),
             _buildDetails(rowIdx),
           ],
         ),
