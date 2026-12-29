@@ -236,7 +236,7 @@ class BuffWeapon {
 const buffWeapons = [
   BuffWeapon('風斬りのロンド', 'ケキちゃん: 会心のひらめき+1', {Stage.flash: 1}),
   BuffWeapon('バイキルト', 'ケキちゃんなど: 攻撃力+2', {Stage.atk: 2}),
-  BuffWeapon('ホイホイカプセル', '攻撃力+1', {Stage.atk: 1}),
+  BuffWeapon('ホイポイカプセル', '攻撃力+1', {Stage.atk: 1}),
   BuffWeapon('妖精の円月輪', '斬撃・体技ダメージ+2', {Stage.slashDmg: 2}),
   BuffWeapon('ラーミアのムチ', 'スキルダメージ+2、限界突破', {Stage.skillDmg: 2}, limitBreak: true),
 ];
