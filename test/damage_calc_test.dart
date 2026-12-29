@@ -162,6 +162,31 @@ void main() {
       expect(real({}, 3).max, lessThan(10355));
     });
 
+    test('実際のダメージ（魔剣士）が、剣魔合一とフォースブラストの計算の幅に入る', () {
+      // イオ耐性125%と守備力1240は、実際のダメージから逆算した値
+      DamageResult real(int skill, int species, Flag flag) => calc(
+            atk: 1173,
+            def: 1240,
+            magic: 682,
+            nums: {Num.skill: skill, Num.weak: 12500},
+            bonuses: {
+              Bonus.slash: [300, 2900],
+              Bonus.attr: [1300, 1400, 1600],
+              Bonus.species: [species]
+            },
+            flags: {flag},
+          );
+      void contains(DamageRange r, List<int> damages) {
+        for (final d in damages) {
+          expect(d, inInclusiveRange(r.min, r.max));
+        }
+      }
+
+      contains(real(100000, 900, Flag.swordMagic).normal, [15842, 16434]);
+      contains(real(100000, 1400, Flag.swordMagic).superCrit, [41135, 45770]);
+      contains(real(130000, 900, Flag.forceBlast).normal, [16291, 16542]);
+    });
+
     test('怒りと激怒は、大きいほうだけ', () {
       expect(calc(flags: {Flag.anger, Flag.fury}).normal.mid, 850);
     });
