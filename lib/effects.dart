@@ -33,7 +33,7 @@ enum Num {
   attrHard('属性耐性強化で減る割合', section: Section.resist),
   romanceUp('大海の浪漫のダメージUP', section: Section.other),
   awedUp('威圧状態の敵へのダメージUP', section: Section.other),
-  painful('痛恨の一撃', section: Section.crit),
+  painful('痛恨の一撃', hint: '空欄=魔人なら100', section: Section.crit),
   critGuard('会心ガードで減る割合', section: Section.crit),
   skillUp('特定スキルのダメージUP', section: Section.finish),
   dualWield('二刀流で残る割合', hint: '空欄=補正なし(100)', section: Section.finish);
@@ -113,6 +113,9 @@ enum Stage {
 enum Flag {
   limitBreak('限界突破'),
   multiHit('全体・多段の会心（1.6〜2.0倍）'),
+
+  /// 魔人のスキルの会心は痛恨になる。+100% は実際のダメージから逆算した値
+  demonMan('魔人（痛恨+100%）', pct: 100),
   force('属性フォース中（②を半分にする）'),
 
   magicCombo('攻魔複合スキル', section: Section.status),

@@ -116,6 +116,33 @@ void main() {
       expect(r.crit.mid, 1710); // 500 × (1.6 + 0.3) × 1.8
     });
 
+    test('痛恨: 魔人なら+100%。数値の入力があれば、足さずにそちらを使う', () {
+      expect(calc(flags: {Flag.demonMan}).normal.mid, 500);
+      expect(calc(flags: {Flag.demonMan}).crit.mid, 1300); // 500 × (1.6 + 1.0)
+      expect(
+          calc(flags: {Flag.demonMan}, nums: {Num.painful: 6000}).crit.mid, 1100);
+      expect(calc(nums: {Num.painful: 6000}).crit.mid, 1100);
+    });
+
+    test('実際のダメージ（NOTES.md の攻撃力1399の記録）が、計算の幅に入る', () {
+      DamageResult real([Map<Stage, int> stages = const {}]) => calc(
+            atk: 1399,
+            def: 1220,
+            nums: {Num.skill: 15000},
+            bonuses: {
+              Bonus.slash: [300, 3300],
+              Bonus.species: [1400]
+            },
+            flags: {Flag.demonMan},
+            stages: stages,
+          );
+      void contains(DamageRange r, int damage) =>
+          expect(damage, inInclusiveRange(r.min, r.max));
+      contains(real().normal, 961);
+      contains(real({Stage.slashDmg: 2}).crit, 3051);
+      contains(real({Stage.slashDmg: 2, Stage.skillDmg: 2}).crit, 3591);
+    });
+
     test('怒りと激怒は、大きいほうだけ', () {
       expect(calc(flags: {Flag.anger, Flag.fury}).normal.mid, 850);
     });

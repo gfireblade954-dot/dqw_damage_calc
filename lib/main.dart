@@ -542,9 +542,13 @@ class _DamageCalcState extends State<DamageCalcPage> {
                   visualDensity: VisualDensity.compact),
             ),
             const SizedBox(height: 4),
-            Align(
-                alignment: Alignment.centerLeft,
-                child: _buildFlag(rowIdx, Flag.multiHit)),
+            Wrap(spacing: 4, runSpacing: 4, children: [
+              _buildFlag(rowIdx, Flag.multiHit),
+              _buildFlag(rowIdx, Flag.demonMan),
+            ]),
+            if (row.flags.contains(Flag.demonMan))
+              const Text('スキルの会心と超会心に足す。通常攻撃の会心には乗らないので外す',
+                  style: _noteStyle),
             const SizedBox(height: 8),
 
             // 段階とバフ武器

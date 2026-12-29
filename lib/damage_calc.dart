@@ -188,7 +188,8 @@ DamageResult calcDamage(DamageInput i) {
         ..mul(critPct * 100 +
             bonus(Bonus.critDmg) +
             zone[ZoneType.crit]! * 100 +
-            num(Num.painful));
+            // 痛恨は、数値の入力があればそれを使い、空欄なら魔人のチェックで決める
+            num(Num.painful, flBp(Flag.demonMan)));
     }
     return dual.ceil(finish(critPct != null).floor(r.floor(BigInt.from(x)))).toInt();
   }

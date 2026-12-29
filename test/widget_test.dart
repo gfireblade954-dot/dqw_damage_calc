@@ -56,6 +56,18 @@ void main() {
     expect(find.text('1,600'), findsOneWidget);
   });
 
+  testWidgets('魔人を選ぶと会心に+100%、痛恨の数値を入れるとそちらを使う', (tester) async {
+    await open(tester);
+    await fillFirstRow(tester);
+    await tap(tester, '0-demonMan');
+    expect(find.text('1,000'), findsOneWidget); // 通常は変わらない
+    expect(find.text('2,600'), findsOneWidget); // 会心 1.6+1.0
+    expect(find.text('3,500'), findsOneWidget); // 超会心 2.5+1.0
+    await tap(tester, '0-details');
+    await enter(tester, '0-painful', '60');
+    expect(find.text('2,200'), findsOneWidget); // 会心 1.6+0.6
+  });
+
   testWidgets('ゾーンの職業を選ぶと、効果の説明とダメージに反映する', (tester) async {
     await open(tester);
     await fillFirstRow(tester);
