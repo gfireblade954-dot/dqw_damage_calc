@@ -1,40 +1,213 @@
-// 計算ロジックのテスト。期待値は、誤差の出ない分数の計算（Python）で求めた。
+// 計算のテスト。期待値は、誤差の出ない分数の計算（Python）で求めた。
 import 'package:dqw_damage_calc/damage_calc.dart';
+import 'package:dqw_damage_calc/effects.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// 攻撃力1000、守備力0（基礎値500）を基準に、一部の効果だけを変えて計算する
+DamageResult calc({
+  int atk = 1000,
+  int def = 0,
+  int magic = 0,
+  Map<Num, int> nums = const {},
+  Map<Bonus, List<int>> bonuses = const {},
+  Map<Stage, int> stages = const {},
+  Set<Flag> flags = const {},
+  Tension tension = Tension.none,
+  Tension enemyTension = Tension.none,
+  Charge charge = Charge.none,
+  ZoneJob? zoneSelf,
+  List<ZoneJob?> zoneAllies = const [],
+}) =>
+    calcDamage(DamageInput(
+      atk: atk,
+      def: def,
+      magic: magic,
+      nums: nums,
+      bonuses: bonuses,
+      stages: stages,
+      flags: flags,
+      tension: tension,
+      enemyTension: enemyTension,
+      charge: charge,
+      zoneSelf: zoneSelf,
+      zoneAllies: zoneAllies,
+    ));
+
 void main() {
-  test('攻撃力UP: 1段階につき+20%、3段階で頭打ち', () {
-    expect([for (int s = 0; s <= 5; s++) calcBuffedAtk(1000, s)],
-        [1000, 1200, 1400, 1600, 1600, 1600]);
+  test('乱数と会心の幅: 資料の式を手計算した例', () {
+    final r = calc(def: 500, nums: {
+      Num.skill: 40000,
+      Num.weak: 15000,
+    }, bonuses: {
+      Bonus.slash: [5000],
+      Bonus.attr: [6000],
+      Bonus.species: [2000],
+    });
+    expect(r.base, 375);
+    expect(r.normal, (min: 6048, mid: 6480, max: 6894));
+    expect(r.crit, (min: 9676, mid: 10368, max: 11031));
+    expect(r.superCrit, (min: 13910, mid: 16200, max: 18615));
   });
 
-  test('基礎ダメージ: 攻撃力と守備力を別々に切り捨て、最小は1', () {
-    expect(calcBase(1201, 403), 500); // 600 - 100
-    expect(calcBase(100, 1500), 1);
+  test('全体・多段の会心は 1.6〜2.0倍', () {
+    // 基礎値500の乱数の幅は 467〜532
+    expect(calc(flags: {Flag.multiHit}).crit, (min: 747, mid: 900, max: 1064));
   });
 
-  test('最終ダメージ: SPEC.md のギガスラの例', () {
-    expect(calcFinal(194, 230, [39, 40, 0], 150), 1302);
+  test('ギガスラッシュの例（解説サイトの計算例と同じ1,302）', () {
+    final r = calc(atk: 388, nums: {
+      Num.skill: 23000,
+      Num.weak: 15000,
+    }, bonuses: {
+      Bonus.slash: [3900],
+      Bonus.attr: [4000],
+    });
+    expect(r.normal.mid, 1302);
   });
 
-  test('会心・超会心: ケキちゃんがあればさらに×1.4', () {
-    expect(calcCrit(1000), 1600);
-    expect(calcSuper(1000), 2500);
-    expect(calcCrit(1000, keki: true), 2240);
-    expect(calcSuper(1000, keki: true), 3500);
+  group('攻撃力と守備力', () {
+    test('基礎値は、引き算のあとで1回だけ切り捨てる', () {
+      expect(calc(atk: 1000, def: 403).base, 399); // 500 - 100.75
+      expect(calc(atk: 1001, def: 401).base, 400); // 500.5 - 100.25
+    });
+
+    test('段階と竜の血、レベルアップは足し算', () {
+      expect(calc(stages: {Stage.atk: 3}).base, 800);
+      expect(calc(stages: {Stage.atk: 1, Stage.dragonBlood: 5}).base, 900);
+      // 1.04^10 = 1.480… → 1.48倍
+      expect(calc(stages: {Stage.atk: 1, Stage.levelUp: 10}).base, 840);
+    });
+
+    test('攻魔複合と剣魔合一は、攻撃魔力を1回分ずつ足す', () {
+      expect(calc(magic: 600).base, 500);
+      expect(calc(magic: 600, flags: {Flag.magicCombo}).base, 800);
+      expect(calc(magic: 600, flags: {Flag.magicCombo, Flag.swordMagic}).base, 1100);
+    });
+
+    test('守備力の変化、熟睡、直撃、レベルダウン', () {
+      expect(calc(def: 1000, stages: {Stage.def: -2}).base, 350);
+      expect(calc(def: 1000, stages: {Stage.def: -2}, flags: {Flag.sleep}).base, 425);
+      expect(calc(def: 1000, flags: {Flag.directHit}).base, 500);
+      // 0.96^2 = 0.9216 → 93%
+      expect(calc(def: 1000, stages: {Stage.enemyLevelDown: 2}).base, 267);
+    });
+
+    test('攻撃力不足: 攻撃力×1.75 が守備力以下になると、別の式になる', () {
+      expect(calc(def: 1749).atkShort, false);
+      final short = calc(def: 1750);
+      expect(short.atkShort, true);
+      expect(short.normal, (min: 0, mid: 31, max: 62)); // 0〜1000/16
+      expect(calc(def: 1996).normal.max, 62);
+      expect(calc(def: 1997).normal, (min: 0, mid: 0, max: 1));
+    });
   });
 
-  test('乱数の幅は94%〜106%', () {
-    expect([calcMin(1302), calcMax(1302)], [1223, 1380]);
+  group('補正の重なり方', () {
+    test('スキルダメージと斬撃・体技ダメージは、足し合わせて+80%', () {
+      expect(calc(stages: {Stage.skillDmg: 2}).normal.mid, 700);
+      expect(calc(stages: {Stage.skillDmg: 2, Stage.slashDmg: 2}).normal.mid, 900);
+    });
+
+    test('会心ダメージアップは足し算、ひらめきは掛け算。通常には掛からない', () {
+      final r = calc(stages: {Stage.flash: 2}, bonuses: {
+        Bonus.critDmg: [3000]
+      });
+      expect(r.normal.mid, 500);
+      expect(r.crit.mid, 1710); // 500 × (1.6 + 0.3) × 1.8
+    });
+
+    test('怒りと激怒は、大きいほうだけ', () {
+      expect(calc(flags: {Flag.anger, Flag.fury}).normal.mid, 850);
+    });
+
+    test('根絶やし系は、系統の補正に掛ける', () {
+      final r = calc(nums: {Num.uproot: 30000}, bonuses: {
+        Bonus.species: [2000]
+      });
+      expect(r.normal.mid, 900); // 1 + 4 × 0.2
+    });
+
+    test('斬撃・体技耐性は、低下が1段階35%、上昇が1段階20%', () {
+      expect(calc(stages: {Stage.slashWeaken: 2}).normal.mid, 850);
+      expect(calc(stages: {Stage.slashWeaken: -2}).normal.mid, 300);
+    });
+
+    test('威圧: 大海の浪漫のときだけ、段階で倍率が変わる', () {
+      expect(calc(stages: {Stage.awed: 2}).normal.mid, 500);
+      expect(calc(stages: {Stage.awed: 2}, flags: {Flag.romance}).normal.mid, 1000);
+      expect(calc(stages: {Stage.awed: 1}, nums: {Num.awedUp: 1000}).normal.mid, 550);
+      expect(calc(nums: {Num.awedUp: 1000}).normal.mid, 500);
+    });
+
+    test('会心ガードは会心だけ、二刀流は最後に掛けて切り上げ', () {
+      final guard = calc(nums: {Num.critGuard: 5000});
+      expect(guard.normal.mid, 500);
+      expect(guard.crit.mid, 400);
+      expect(calc(atk: 1002, nums: {Num.dualWield: 6000}).normal.mid, 301); // 300.6
+    });
   });
 
-  // 小数のまま計算すると、どれも1小さくなる値
-  test('割り切れる値が、小数の誤差で1小さくならない', () {
-    expect(calcBuffedAtk(45, 2), 63);
-    expect(calcFinal(210, 485, [0, 0, 0], 200), 2037);
-    expect(calcFinal(335, 280, [0, 0, 0], 200), 1876);
-    expect(calcCrit(225, keki: true), 504);
-    expect(calcSuper(18, keki: true), 63);
-    expect(calcMin(2150), 2021);
+  group('テンションとゾーン', () {
+    test('補正値を1件ずつ1.5倍し、1%未満を切り捨てる', () {
+      final r = calc(tension: Tension.sht, bonuses: {
+        Bonus.slash: [1500, 1500]
+      });
+      expect(r.normal.mid, 720); // 15% → 22% が2件で +44%
+    });
+
+    test('自分がゾーンなら1.5倍と職業ボーナス。職業ボーナスは1.5倍にしない', () {
+      final r = calc(zoneSelf: ZoneJob.godHand, bonuses: {
+        Bonus.slash: [2000]
+      });
+      expect(r.normal.mid, 1400); // 1 + 0.3 + 1.5
+    });
+
+    test('ゾーンとテンションは重ならず、高いほう', () {
+      DamageResult zone(Tension t) => calc(zoneSelf: ZoneJob.other, tension: t, bonuses: {
+            Bonus.slash: [2000]
+          });
+      expect(zone(Tension.t20).normal.mid, 650);
+      expect(zone(Tension.sht).normal.mid, 650);
+      expect(zone(Tension.slt).normal.mid, 650);
+    });
+
+    test('違う職業は足し合わせ、同じ職業は1回だけ', () {
+      expect(
+          zoneBonus(ZoneJob.demonMan,
+              [ZoneJob.demonMan, ZoneJob.archMage, ZoneJob.archMage])[ZoneType.crit],
+          299);
+      expect(zoneBonus(null, [ZoneJob.dragon, null, ZoneJob.godHand])[ZoneType.slash], 90);
+    });
+
+    test('味方だけがゾーンなら、補正値は1.5倍にならない', () {
+      final r = calc(zoneAllies: [ZoneJob.dragon], bonuses: {
+        Bonus.slash: [2000]
+      });
+      expect(r.normal.mid, 825); // 1 + 0.2 + 0.45
+    });
+
+    test('属性フォース中は、装備などの補正とゾーンが半分', () {
+      final r = calc(zoneSelf: ZoneJob.magicKnight, flags: {
+        Flag.force
+      }, bonuses: {
+        Bonus.attr: [4000]
+      });
+      expect(r.normal.mid, 1025); // 1 + 0.2 × 1.5 + 0.75
+    });
+
+    test('敵のテンションは、弱点を減らし、耐性を強める', () {
+      DamageResult enemy(int weak) =>
+          calc(enemyTension: Tension.sht, nums: {Num.weak: weak});
+      expect(enemy(15000).normal.mid, 625); // 150% → 125%
+      expect(enemy(5000).normal.mid, 125); // 50% → 25%
+      expect(enemy(10000).normal.mid, 500);
+    });
+  });
+
+  test('段階の上限: 限界突破で3になるのは、攻撃力と斬撃・体技ダメージだけ', () {
+    expect([for (final s in [Stage.atk, Stage.slashDmg, Stage.skillDmg, Stage.flash]) s.maxFor(false)],
+        [2, 2, 2, 2]);
+    expect([for (final s in [Stage.atk, Stage.slashDmg, Stage.skillDmg, Stage.flash]) s.maxFor(true)],
+        [3, 3, 2, 2]);
   });
 }
